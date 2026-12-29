@@ -46,33 +46,100 @@ public class PromptPickerActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        store = PromptStore.getInstance(this);
-        dark = "dark".equals(PromptStore.getSavedTheme(this));
-        configureColors();
-        configureSystemBars();
-        buildScreen();
-        refreshTabs();
-        renderCurrentList();
+        try {
+            store = PromptStore.getInstance(this);
+            dark = "dark".equals(PromptStore.getSavedTheme(this));
+            configureColors();
+            buildScreen();
+            configureSystemBars();
+            refreshTabs();
+            renderCurrentList();
 
-        store.ensureCommunitySeededAsync(() -> {
-            if (!isFinishing()) {
-                refreshTabs();
-                if (showingCommunity) renderCurrentList();
-            }
-        });
+            store.ensureCommunitySeededAsync(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    try {
+                        refreshTabs();
+                        if (showingCommunity) renderCurrentList();
+                    } catch (Throwable t) {
+                        PromptStore.saveLastError(this, "PromptPickerActivity.seededCallback", t);
+                    }
+                }
+            });
+        } catch (Throwable t) {
+            PromptStore.saveLastError(this, "PromptPickerActivity.onCreate", t);
+            showFatalErrorScreen(t);
+        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        refreshTabs();
-        if (!showingCommunity) renderCurrentList();
+        if (store == null || listContainer == null || tabVault == null || tabCommunity == null) return;
+        try {
+            refreshTabs();
+            if (!showingCommunity) renderCurrentList();
+        } catch (Throwable t) {
+            PromptStore.saveLastError(this, "PromptPickerActivity.onResume", t);
+        }
     }
 
     @Override
     protected void onDestroy() {
         if (pendingSearch != null) handler.removeCallbacks(pendingSearch);
         super.onDestroy();
+    }
+
+    private void showFatalErrorScreen(Throwable t) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(t.getClass().getName());
+        if (t.getMessage() != null && !t.getMessage().isEmpty()) {
+            sb.append(": ").append(t.getMessage());
+        }
+        sb.append("\n\n");
+        StackTraceElement[] frames = t.getStackTrace();
+        int max = Math.min(frames.length, 15);
+        for (int i = 0; i < max; i++) {
+            sb.append("at ").append(frames[i]).append('\n');
+        }
+        String details = sb.toString();
+
+        LinearLayout errRoot = new LinearLayout(this);
+        errRoot.setOrientation(LinearLayout.VERTICAL);
+        errRoot.setBackgroundColor(Color.parseColor("#0b1120"));
+        errRoot.setPadding(dp(20), dp(48), dp(20), dp(24));
+
+        TextView heading = new TextView(this);
+        heading.setText("PromptVault Picker Error");
+        heading.setTextColor(Color.WHITE);
+        heading.setTextSize(20);
+        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        errRoot.addView(heading);
+
+        ScrollView scroller = new ScrollView(this);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, 0, 1);
+        sp.topMargin = dp(12);
+        sp.bottomMargin = dp(12);
+        TextView body = new TextView(this);
+        body.setText(details);
+        body.setTextColor(Color.parseColor("#edf2fa"));
+        body.setTextSize(12);
+        body.setTypeface(Typeface.MONOSPACE);
+        scroller.addView(body);
+        errRoot.addView(scroller, sp);
+
+        TextView copyBtn = new TextView(this);
+        copyBtn.setText("Copy Error & Close");
+        copyBtn.setGravity(Gravity.CENTER);
+        copyBtn.setTextColor(Color.WHITE);
+        copyBtn.setPadding(dp(16), dp(12), dp(16), dp(12));
+        copyBtn.setBackgroundColor(Color.parseColor("#635bdb"));
+        copyBtn.setOnClickListener(v -> {
+            PromptStore.copyToClipboard(this, details, "Error copied");
+            finish();
+        });
+        errRoot.addView(copyBtn, new LinearLayout.LayoutParams(-1, -2));
+
+        setContentView(errRoot);
     }
 
     private void configureColors() {
@@ -87,33 +154,37 @@ public class PromptPickerActivity extends Activity {
 
     @SuppressWarnings("deprecation")
     private void configureSystemBars() {
-        Window window = getWindow();
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-            window.setStatusBarColor(background);
-            window.setNavigationBarColor(background);
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            WindowInsetsController controller = window.getInsetsController();
-            if (controller != null) {
-                int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                controller.setSystemBarsAppearance(dark ? 0 : mask, mask);
+        try {
+            Window window = getWindow();
+            if (window == null) return;
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                window.setStatusBarColor(background);
+                window.setNavigationBarColor(background);
             }
-        } else {
-            View decor = window.getDecorView();
-            int flags = decor.getSystemUiVisibility();
-            if (dark) {
-                flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                WindowInsetsController controller = window.getInsetsController();
+                if (controller != null) {
+                    int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                            | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                    controller.setSystemBarsAppearance(dark ? 0 : mask, mask);
                 }
             } else {
-                flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                View decor = window.getDecorView();
+                int flags = decor.getSystemUiVisibility();
+                if (dark) {
+                    flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                    }
+                } else {
+                    flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                    }
                 }
+                decor.setSystemUiVisibility(flags);
             }
-            decor.setSystemUiVisibility(flags);
+        } catch (Throwable ignored) {
         }
     }
 

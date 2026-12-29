@@ -44,6 +44,7 @@ public class PromptStore extends SQLiteOpenHelper {
     private static final String KEY_LEGACY_PROMPTS = "prompts_json";
     private static final String KEY_LEGACY_PREFS_MIGRATED = "legacy_prefs_migrated_v2";
     private static final String KEY_COMMUNITY_VERSION = "community_pack_version";
+    private static final String KEY_LAST_ERROR = "last_tile_error";
     private static final int COMMUNITY_PACK_VERSION = 1;
 
     private static final Set<String> VALID_CATEGORIES = new HashSet<>(Arrays.asList(
@@ -105,11 +106,56 @@ public class PromptStore extends SQLiteOpenHelper {
         if (instance == null) {
             synchronized (PromptStore.class) {
                 if (instance == null) {
-                    instance = new PromptStore(context.getApplicationContext());
+                    Context app = context.getApplicationContext();
+                    instance = new PromptStore(app != null ? app : context);
                 }
             }
         }
         return instance;
+    }
+
+    public static void saveLastError(Context context, String source, Throwable error) {
+        try {
+            StringBuilder sb = new StringBuilder();
+            sb.append(source).append(": ").append(error.getClass().getName());
+            if (error.getMessage() != null && !error.getMessage().isEmpty()) {
+                sb.append(": ").append(error.getMessage());
+            }
+            sb.append('\n');
+            StackTraceElement[] frames = error.getStackTrace();
+            int max = Math.min(frames.length, 15);
+            for (int i = 0; i < max; i++) {
+                sb.append("  at ").append(frames[i]).append('\n');
+            }
+            Throwable cause = error.getCause();
+            if (cause != null) {
+                sb.append("Caused by: ").append(cause.getClass().getName())
+                        .append(": ").append(cause.getMessage()).append('\n');
+                StackTraceElement[] cFrames = cause.getStackTrace();
+                int cMax = Math.min(cFrames.length, 8);
+                for (int i = 0; i < cMax; i++) {
+                    sb.append("  at ").append(cFrames[i]).append('\n');
+                }
+            }
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(KEY_LAST_ERROR, sb.toString())
+                    .apply();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static String consumeLastError(Context context) {
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String err = prefs.getString(KEY_LAST_ERROR, "");
+            if (err != null && !err.isEmpty()) {
+                prefs.edit().remove(KEY_LAST_ERROR).apply();
+                return err;
+            }
+        } catch (Throwable ignored) {
+        }
+        return "";
     }
 
     private PromptStore(Context context) {
@@ -152,17 +198,24 @@ public class PromptStore extends SQLiteOpenHelper {
     }
 
     public static String getSavedTheme(Context context) {
-        String theme = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getString(KEY_THEME, "light");
-        return "dark".equals(theme) ? "dark" : "light";
+        try {
+            String theme = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .getString(KEY_THEME, "light");
+            return "dark".equals(theme) ? "dark" : "light";
+        } catch (Throwable ignored) {
+            return "light";
+        }
     }
 
     public static void saveTheme(Context context, String theme) {
-        String normalized = "dark".equals(theme) ? "dark" : "light";
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .putString(KEY_THEME, normalized)
-                .apply();
+        try {
+            String normalized = "dark".equals(theme) ? "dark" : "light";
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(KEY_THEME, normalized)
+                    .apply();
+        } catch (Throwable ignored) {
+        }
     }
 
     public static void copyToClipboard(Context context, String text, String toastMessage) {
@@ -177,9 +230,13 @@ public class PromptStore extends SQLiteOpenHelper {
     }
 
     public boolean isCommunityReady() {
-        int storedVersion = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getInt(KEY_COMMUNITY_VERSION, 0);
-        return storedVersion == COMMUNITY_PACK_VERSION && getCommunityCount() > 0;
+        try {
+            int storedVersion = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .getInt(KEY_COMMUNITY_VERSION, 0);
+            return storedVersion == COMMUNITY_PACK_VERSION && getCommunityCount() > 0;
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     public boolean isSeedingInProgress() {
@@ -296,12 +353,16 @@ public class PromptStore extends SQLiteOpenHelper {
     public int getPersonalCount() {
         try (Cursor c = getReadableDatabase().rawQuery("SELECT COUNT(*) FROM personal_prompts", null)) {
             return c.moveToFirst() ? c.getInt(0) : 0;
+        } catch (Throwable ignored) {
+            return 0;
         }
     }
 
     public int getCommunityCount() {
         try (Cursor c = getReadableDatabase().rawQuery("SELECT COUNT(*) FROM community_prompts", null)) {
             return c.moveToFirst() ? c.getInt(0) : 0;
+        } catch (Throwable ignored) {
+            return 0;
         }
     }
 

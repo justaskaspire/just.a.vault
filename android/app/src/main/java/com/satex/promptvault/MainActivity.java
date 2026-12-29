@@ -323,6 +323,16 @@ public class MainActivity extends Activity {
         if (pageReady && webView != null) {
             webView.evaluateJavascript("if(window.__refreshFromNative)window.__refreshFromNative();", null);
         }
+        String lastError = PromptStore.consumeLastError(this);
+        if (!lastError.isEmpty()) {
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("Quick Settings Tile Error")
+                    .setMessage(lastError)
+                    .setPositiveButton("Copy", (d, w) ->
+                            PromptStore.copyToClipboard(this, lastError, "Error copied"))
+                    .setNegativeButton("Dismiss", null)
+                    .show();
+        }
     }
 
     @Override
