@@ -9,6 +9,14 @@ import android.service.quicksettings.TileService;
 import android.widget.Toast;
 
 public class PromptTileService extends TileService {
+
+    /**
+     * onStartListening runs on the system UI thread every time the shade is
+     * pulled down. It must never touch SQLite: the old code called
+     * PromptStore.getPersonalCount() here, which opened the database and ran a
+     * COUNT(*) on the UI thread. We now read an in-memory cached value and
+     * refresh it asynchronously.
+     */
     @Override
     public void onStartListening() {
         super.onStartListening();
@@ -19,7 +27,7 @@ public class PromptTileService extends TileService {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     String subtitle = "Copy prompt";
                     if (!isLocked()) {
-                        int savedCount = PromptStore.getInstance(this).getPersonalCount();
+                        int savedCount = PromptStore.getInstance(this).getPersonalCountCached();
                         if (savedCount > 0) subtitle = savedCount + " saved";
                     }
                     tile.setSubtitle(subtitle);
@@ -29,6 +37,13 @@ public class PromptTileService extends TileService {
             }
         } catch (Throwable t) {
             PromptStore.saveLastError(this, "PromptTileService.onStartListening", t);
+        }
+
+        // Warm the database and the cached counts off the main thread so the
+        // next tap has nothing left to initialise.
+        try {
+            PromptStore.getInstance(this).warmUpAsync();
+        } catch (Throwable ignored) {
         }
     }
 
@@ -52,7 +67,9 @@ public class PromptTileService extends TileService {
             Context app = getApplicationContext();
             if (app == null) app = this;
             Intent intent = new Intent(app, PromptPickerActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    | Intent.FLAG_ACTIVITY_NO_ANIMATION);
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 PendingIntent pendingIntent = PendingIntent.getActivity(

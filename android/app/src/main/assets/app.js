@@ -663,7 +663,7 @@ document.addEventListener("keydown", (e) => {
 // Boot
 const initialTheme = (window.AndroidBridge && typeof AndroidBridge.getTheme === "function")
   ? AndroidBridge.getTheme()
-  : (localStorage.getItem("promptvault.theme") === "dark" ? "dark" : "light");
+  : (localStorage.getItem("promptvault.theme") === "light" ? "light" : "dark");
 setTheme(initialTheme);
 migrateLegacyLocalStorage();
 reloadPersonalPrompts();

@@ -125,6 +125,9 @@ public class MainActivity extends Activity {
 
         webView.loadUrl("file:///android_asset/index.html");
         store.ensureCommunitySeededAsync(this::notifyCommunityReady);
+        // Open the database and resolve the cached counts off the main thread so
+        // the first Quick Settings tile tap has nothing left to initialise.
+        store.warmUpAsync();
     }
 
     private void notifyCommunityReady() {

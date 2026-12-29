@@ -26,9 +26,19 @@ import android.widget.Toast;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class PromptPickerActivity extends Activity {
     private static final int COMMUNITY_SEARCH_LIMIT = 50;
+
+    /**
+     * All SQLite work runs here. The old picker called the store synchronously
+     * from onCreate/onResume on the main thread, so the first frame could not be
+     * drawn until the database opened, the community pack was checked and the
+     * list was queried — the bulk of the ~4 second delay.
+     */
+    private static final ExecutorService DB_EXECUTOR = Executors.newSingleThreadExecutor();
 
     private PromptStore store;
     private LinearLayout listContainer;
@@ -36,12 +46,16 @@ public class PromptPickerActivity extends Activity {
     private TextView tabVault;
     private TextView tabCommunity;
     private TextView statusLabel;
+    private TextView emptyLabel;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable pendingSearch;
     private boolean showingCommunity = false;
     private boolean dark;
-    private int background, surface, softAccent, text, muted, accent, border;
+    private int background, surface, surfaceAlt, softAccent, text, muted, accent, border;
+
+    /** Guards against a stale background result landing after a newer request. */
+    private int renderToken = 0;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -52,19 +66,14 @@ public class PromptPickerActivity extends Activity {
             configureColors();
             buildScreen();
             configureSystemBars();
-            refreshTabs();
-            renderCurrentList();
 
-            store.ensureCommunitySeededAsync(() -> {
-                if (!isFinishing() && !isDestroyed()) {
-                    try {
-                        refreshTabs();
-                        if (showingCommunity) renderCurrentList();
-                    } catch (Throwable t) {
-                        PromptStore.saveLastError(this, "PromptPickerActivity.seededCallback", t);
-                    }
-                }
-            });
+            // Paint the shell immediately: tabs and an empty list are already
+            // on screen before any database call happens.
+            styleTabs();
+            statusLabel.setText("Loading…");
+
+            // Then load data off the main thread.
+            loadInitialData();
         } catch (Throwable t) {
             PromptStore.saveLastError(this, "PromptPickerActivity.onCreate", t);
             showFatalErrorScreen(t);
@@ -76,8 +85,11 @@ public class PromptPickerActivity extends Activity {
         super.onResume();
         if (store == null || listContainer == null || tabVault == null || tabCommunity == null) return;
         try {
-            refreshTabs();
-            if (!showingCommunity) renderCurrentList();
+            if (showingCommunity) {
+                renderCurrentList();
+            } else {
+                refreshCountsAsync();
+            }
         } catch (Throwable t) {
             PromptStore.saveLastError(this, "PromptPickerActivity.onResume", t);
         }
@@ -87,6 +99,45 @@ public class PromptPickerActivity extends Activity {
     protected void onDestroy() {
         if (pendingSearch != null) handler.removeCallbacks(pendingSearch);
         super.onDestroy();
+    }
+
+    private void loadInitialData() {
+        DB_EXECUTOR.execute(() -> {
+            try {
+                store.ensureCommunitySeededSync();
+            } catch (Throwable ignored) {
+            }
+            final int personal = store.getPersonalCount();
+            final int community = store.getCommunityCount();
+            final boolean ready = store.isCommunityReady();
+            handler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                try {
+                    applyCounts(personal, community, ready);
+                    renderCurrentList();
+                } catch (Throwable t) {
+                    PromptStore.saveLastError(this, "PromptPickerActivity.loadInitialData", t);
+                }
+            });
+        });
+    }
+
+    private void refreshCountsAsync() {
+        DB_EXECUTOR.execute(() -> {
+            final int personal = store.getPersonalCount();
+            final int community = store.getCommunityCount();
+            final boolean ready = store.isCommunityReady();
+            handler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                applyCounts(personal, community, ready);
+            });
+        });
+    }
+
+    private void applyCounts(int personal, int community, boolean ready) {
+        tabVault.setText("My Vault (" + personal + ")");
+        tabCommunity.setText(community > 0 ? "Community (" + community + ")" : "Community");
+        styleTabs();
     }
 
     private void showFatalErrorScreen(Throwable t) {
@@ -105,7 +156,7 @@ public class PromptPickerActivity extends Activity {
 
         LinearLayout errRoot = new LinearLayout(this);
         errRoot.setOrientation(LinearLayout.VERTICAL);
-        errRoot.setBackgroundColor(Color.parseColor("#0b1120"));
+        errRoot.setBackgroundColor(Color.parseColor("#08080c"));
         errRoot.setPadding(dp(20), dp(48), dp(20), dp(24));
 
         TextView heading = new TextView(this);
@@ -121,7 +172,7 @@ public class PromptPickerActivity extends Activity {
         sp.bottomMargin = dp(12);
         TextView body = new TextView(this);
         body.setText(details);
-        body.setTextColor(Color.parseColor("#edf2fa"));
+        body.setTextColor(Color.parseColor("#f2f2f7"));
         body.setTextSize(12);
         body.setTypeface(Typeface.MONOSPACE);
         scroller.addView(body);
@@ -132,7 +183,7 @@ public class PromptPickerActivity extends Activity {
         copyBtn.setGravity(Gravity.CENTER);
         copyBtn.setTextColor(Color.WHITE);
         copyBtn.setPadding(dp(16), dp(12), dp(16), dp(12));
-        copyBtn.setBackgroundColor(Color.parseColor("#635bdb"));
+        copyBtn.setBackground(roundRect(Color.parseColor("#8b5cf6"), Color.parseColor("#8b5cf6"), 12));
         copyBtn.setOnClickListener(v -> {
             PromptStore.copyToClipboard(this, details, "Error copied");
             finish();
@@ -143,13 +194,14 @@ public class PromptPickerActivity extends Activity {
     }
 
     private void configureColors() {
-        background = Color.parseColor(dark ? "#0b1120" : "#f6f7fb");
-        surface = Color.parseColor(dark ? "#121c2d" : "#ffffff");
-        softAccent = Color.parseColor(dark ? "#282747" : "#f0efff");
-        text = Color.parseColor(dark ? "#edf2fa" : "#182230");
-        muted = Color.parseColor(dark ? "#9aa8bd" : "#778294");
-        accent = Color.parseColor(dark ? "#aaa4ff" : "#635bdb");
-        border = Color.parseColor(dark ? "#26344a" : "#e8ebf1");
+        background = Color.parseColor(dark ? "#08080c" : "#f7f7fb");
+        surface = Color.parseColor(dark ? "#14141c" : "#ffffff");
+        surfaceAlt = Color.parseColor(dark ? "#1a1a24" : "#f4f4f9");
+        softAccent = Color.parseColor(dark ? "#2a2145" : "#efeaff");
+        text = Color.parseColor(dark ? "#f2f2f7" : "#14141c");
+        muted = Color.parseColor(dark ? "#8b8b9e" : "#6b6b80");
+        accent = Color.parseColor(dark ? "#a78bfa" : "#6d4ae0");
+        border = Color.parseColor(dark ? "#26262f" : "#e4e4ee");
     }
 
     @SuppressWarnings("deprecation")
@@ -229,6 +281,7 @@ public class PromptPickerActivity extends Activity {
         title.setTextColor(text);
         title.setTextSize(22);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        title.setLetterSpacing(-0.02f);
         titleWrap.addView(title);
 
         TextView subtitle = new TextView(this);
@@ -244,8 +297,9 @@ public class PromptPickerActivity extends Activity {
         openAppBtn.setTextColor(accent);
         openAppBtn.setTextSize(12);
         openAppBtn.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        openAppBtn.setPadding(dp(12), dp(8), dp(12), dp(8));
-        openAppBtn.setBackground(roundRect(softAccent, border, 9));
+        openAppBtn.setGravity(Gravity.CENTER);
+        openAppBtn.setPadding(dp(14), dp(10), dp(14), dp(10));
+        openAppBtn.setBackground(roundRect(softAccent, softAccent, 12));
         openAppBtn.setOnClickListener(v -> {
             Intent intent = new Intent(this, MainActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -260,17 +314,17 @@ public class PromptPickerActivity extends Activity {
         LinearLayout tabs = new LinearLayout(this);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams tabsParams = new LinearLayout.LayoutParams(-1, -2);
-        tabsParams.topMargin = dp(14);
+        tabsParams.topMargin = dp(16);
         tabsParams.bottomMargin = dp(12);
 
         tabVault = makeTabButton("My Vault", () -> {
             if (!showingCommunity) return;
             showingCommunity = false;
             searchInput.setHint("Search your saved prompts");
-            refreshTabs();
+            styleTabs();
             renderCurrentList();
         });
-        LinearLayout.LayoutParams t1Params = new LinearLayout.LayoutParams(0, dp(40), 1);
+        LinearLayout.LayoutParams t1Params = new LinearLayout.LayoutParams(0, dp(44), 1);
         t1Params.rightMargin = dp(6);
         tabs.addView(tabVault, t1Params);
 
@@ -278,10 +332,10 @@ public class PromptPickerActivity extends Activity {
             if (showingCommunity) return;
             showingCommunity = true;
             searchInput.setHint("Search 3,259 community prompts");
-            refreshTabs();
+            styleTabs();
             renderCurrentList();
         });
-        LinearLayout.LayoutParams t2Params = new LinearLayout.LayoutParams(0, dp(40), 1);
+        LinearLayout.LayoutParams t2Params = new LinearLayout.LayoutParams(0, dp(44), 1);
         t2Params.leftMargin = dp(6);
         tabs.addView(tabCommunity, t2Params);
 
@@ -294,20 +348,21 @@ public class PromptPickerActivity extends Activity {
         searchInput.setHint("Search your saved prompts");
         searchInput.setHintTextColor(muted);
         searchInput.setTextColor(text);
-        searchInput.setPadding(dp(14), 0, dp(14), 0);
-        searchInput.setBackground(roundRect(surface, border, 10));
-        root.addView(searchInput, new LinearLayout.LayoutParams(-1, dp(46)));
+        searchInput.setPadding(dp(16), 0, dp(16), 0);
+        searchInput.setBackground(roundRect(surface, border, 14));
+        root.addView(searchInput, new LinearLayout.LayoutParams(-1, dp(48)));
 
         statusLabel = new TextView(this);
         statusLabel.setTextColor(muted);
         statusLabel.setTextSize(11);
         LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(-1, -2);
-        statusParams.topMargin = dp(10);
+        statusParams.topMargin = dp(12);
         statusParams.bottomMargin = dp(6);
         root.addView(statusLabel, statusParams);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(-1, 0, 1);
         root.addView(scroll, scrollParams);
 
@@ -344,37 +399,52 @@ public class PromptPickerActivity extends Activity {
         return btn;
     }
 
-    private void refreshTabs() {
-        int personalCount = store.getPersonalCount();
-        int communityCount = store.isCommunityReady() ? store.getCommunityCount() : 0;
-        tabVault.setText("My Vault (" + personalCount + ")");
-        tabCommunity.setText(communityCount > 0 ? "Community (" + communityCount + ")" : "Community");
-
+    private void styleTabs() {
         styleTab(tabVault, !showingCommunity);
         styleTab(tabCommunity, showingCommunity);
     }
 
     private void styleTab(TextView tab, boolean active) {
         tab.setTextColor(active ? Color.WHITE : muted);
-        tab.setBackground(roundRect(active ? accent : surface, active ? accent : border, 10));
+        tab.setBackground(roundRect(active ? accent : surface, active ? accent : border, 12));
     }
 
     private void renderCurrentList() {
-        listContainer.removeAllViews();
-        String query = searchInput.getText() == null ? "" : searchInput.getText().toString();
+        final int token = ++renderToken;
+        final String query = searchInput.getText() == null ? "" : searchInput.getText().toString();
+        final boolean community = showingCommunity;
 
-        if (showingCommunity && !store.isCommunityReady()) {
+        if (community && !store.isCommunityReady()) {
             statusLabel.setText("Preparing offline community pack…");
+            listContainer.removeAllViews();
             addEmptyMessage("Indexing 3,259 community prompts for instant offline search. One moment…");
             return;
         }
 
-        List<PromptStore.PickerItem> items = showingCommunity
-                ? store.searchCommunityForPicker(query, COMMUNITY_SEARCH_LIMIT)
-                : store.searchPersonalForPicker(query);
+        // Query off the main thread, then apply the result if it is still current.
+        DB_EXECUTOR.execute(() -> {
+            final List<PromptStore.PickerItem> items = community
+                    ? store.searchCommunityForPicker(query, COMMUNITY_SEARCH_LIMIT)
+                    : store.searchPersonalForPicker(query);
+            final int total = community ? store.getCommunityCount() : 0;
+            final int personalCount = community ? 0 : store.getPersonalCount();
 
-        if (showingCommunity) {
-            int total = store.getCommunityCount();
+            handler.post(() -> {
+                if (isFinishing() || isDestroyed() || token != renderToken) return;
+                try {
+                    applyList(items, query, community, total, personalCount);
+                } catch (Throwable t) {
+                    PromptStore.saveLastError(this, "PromptPickerActivity.applyList", t);
+                }
+            });
+        });
+    }
+
+    private void applyList(List<PromptStore.PickerItem> items, String query,
+                           boolean community, int total, int personalCount) {
+        listContainer.removeAllViews();
+
+        if (community) {
             statusLabel.setText(query.trim().isEmpty()
                     ? "Showing first " + items.size() + " of " + total + " · type to search all"
                     : "Showing " + items.size() + (items.size() >= COMMUNITY_SEARCH_LIMIT ? " top" : "") + " matches");
@@ -383,9 +453,9 @@ public class PromptPickerActivity extends Activity {
         }
 
         if (items.isEmpty()) {
-            if (showingCommunity) {
+            if (community) {
                 addEmptyMessage("No community prompts match your search.");
-            } else if (store.getPersonalCount() == 0) {
+            } else if (personalCount == 0) {
                 addEmptyMessage("No saved prompts yet. Tap Community to copy or save prompts, or tap Open app to create one.");
             } else {
                 addEmptyMessage("No saved prompts match your search.");
@@ -396,8 +466,8 @@ public class PromptPickerActivity extends Activity {
         for (final PromptStore.PickerItem item : items) {
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setPadding(dp(14), dp(12), dp(14), dp(12));
-            card.setBackground(roundRect(surface, border, 11));
+            card.setPadding(dp(15), dp(13), dp(15), dp(13));
+            card.setBackground(roundRect(surface, border, 14));
             card.setClickable(true);
             card.setFocusable(true);
             card.setOnClickListener(v -> copyAndFinish(item));
@@ -426,8 +496,8 @@ public class PromptPickerActivity extends Activity {
                 badge.setTextColor(accent);
                 badge.setTextSize(10);
                 badge.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-                badge.setPadding(dp(7), dp(2), dp(7), dp(2));
-                badge.setBackground(roundRect(softAccent, border, 6));
+                badge.setPadding(dp(8), dp(3), dp(8), dp(3));
+                badge.setBackground(roundRect(softAccent, softAccent, 8));
                 topRow.addView(badge);
             }
             card.addView(topRow);
@@ -439,7 +509,7 @@ public class PromptPickerActivity extends Activity {
             detail.setMaxLines(2);
             detail.setEllipsize(TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(-1, -2);
-            detailParams.topMargin = dp(5);
+            detailParams.topMargin = dp(6);
             card.addView(detail, detailParams);
 
             LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
@@ -453,7 +523,8 @@ public class PromptPickerActivity extends Activity {
         empty.setText(message);
         empty.setTextColor(muted);
         empty.setTextSize(14);
-        empty.setPadding(dp(8), dp(24), dp(8), dp(24));
+        empty.setPadding(dp(8), dp(28), dp(8), dp(28));
+        empty.setGravity(Gravity.CENTER);
         listContainer.addView(empty);
     }
 
@@ -479,7 +550,7 @@ public class PromptPickerActivity extends Activity {
                         Collections.singletonList(item.communityId));
                 Toast.makeText(this, res.added > 0 ? "Saved to My Vault" : "Already in My Vault",
                         Toast.LENGTH_SHORT).show();
-                refreshTabs();
+                refreshCountsAsync();
                 renderCurrentList();
             });
         }

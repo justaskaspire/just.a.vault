@@ -63,6 +63,17 @@ public class PromptStore extends SQLiteOpenHelper {
     private static volatile PromptStore instance;
     private static volatile boolean seedingInProgress = false;
 
+    /**
+     * In-memory caches. Every picker open used to run a full COUNT(*) over the
+     * 3,259-row community table (and isCommunityReady() called it again on each
+     * call site). These make the hot path O(1) instead of a table scan.
+     */
+    private volatile int cachedCommunityCount = -1;
+    private volatile boolean cachedCommunityReady = false;
+    private volatile boolean communityReadyResolved = false;
+    private volatile Map<String, Set<String>> cachedExistingByTitle = null;
+    private volatile int cachedPersonalCount = -1;
+
     private final Context appContext;
 
     public static class PickerItem {
@@ -165,6 +176,32 @@ public class PromptStore extends SQLiteOpenHelper {
     }
 
     @Override
+    public void onConfigure(SQLiteDatabase db) {
+        super.onConfigure(db);
+        // WAL lets the picker read while the one-time community seed is writing.
+        // Without it the seed transaction holds a write lock and the picker's
+        // main-thread read blocks until the whole 3,259-row insert commits.
+        try {
+            db.enableWriteAheadLogging();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Opens the database off the main thread so the first picker open does not
+     * pay for SQLite initialisation on the UI thread.
+     */
+    public void warmUpAsync() {
+        SEED_EXECUTOR.execute(() -> {
+            try {
+                getReadableDatabase();
+                resolveCommunityReady();
+            } catch (Throwable ignored) {
+            }
+        });
+    }
+
+    @Override
     public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE personal_prompts ("
                 + "id TEXT PRIMARY KEY,"
@@ -200,10 +237,10 @@ public class PromptStore extends SQLiteOpenHelper {
     public static String getSavedTheme(Context context) {
         try {
             String theme = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                    .getString(KEY_THEME, "light");
-            return "dark".equals(theme) ? "dark" : "light";
+                    .getString(KEY_THEME, "dark");
+            return "light".equals(theme) ? "light" : "dark";
         } catch (Throwable ignored) {
-            return "light";
+            return "dark";
         }
     }
 
@@ -230,13 +267,31 @@ public class PromptStore extends SQLiteOpenHelper {
     }
 
     public boolean isCommunityReady() {
+        if (communityReadyResolved) return cachedCommunityReady;
+        return resolveCommunityReady();
+    }
+
+    /**
+     * Resolves the ready flag once and caches it. The old implementation ran a
+     * full COUNT(*) on every call, and the picker calls this several times per
+     * open (tabs, list render, search, query).
+     */
+    private boolean resolveCommunityReady() {
         try {
             int storedVersion = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                     .getInt(KEY_COMMUNITY_VERSION, 0);
-            return storedVersion == COMMUNITY_PACK_VERSION && getCommunityCount() > 0;
+            boolean ready = storedVersion == COMMUNITY_PACK_VERSION && getCommunityCount() > 0;
+            cachedCommunityReady = ready;
+            communityReadyResolved = true;
+            return ready;
         } catch (Throwable ignored) {
             return false;
         }
+    }
+
+    private void invalidateCommunityCache() {
+        communityReadyResolved = false;
+        cachedCommunityCount = -1;
     }
 
     public boolean isSeedingInProgress() {
@@ -316,11 +371,16 @@ public class PromptStore extends SQLiteOpenHelper {
             db.endTransaction();
         }
 
-        if (getCommunityCount() > 0) {
+        invalidateCommunityCache();
+        int seeded = getCommunityCount();
+        if (seeded > 0) {
             appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                     .edit()
                     .putInt(KEY_COMMUNITY_VERSION, COMMUNITY_PACK_VERSION)
                     .apply();
+            cachedCommunityCount = seeded;
+            cachedCommunityReady = true;
+            communityReadyResolved = true;
         }
     }
 
@@ -351,16 +411,33 @@ public class PromptStore extends SQLiteOpenHelper {
     }
 
     public int getPersonalCount() {
+        int cached = cachedPersonalCount;
+        if (cached >= 0) return cached;
         try (Cursor c = getReadableDatabase().rawQuery("SELECT COUNT(*) FROM personal_prompts", null)) {
-            return c.moveToFirst() ? c.getInt(0) : 0;
+            int count = c.moveToFirst() ? c.getInt(0) : 0;
+            cachedPersonalCount = count;
+            return count;
         } catch (Throwable ignored) {
             return 0;
         }
     }
 
+    /**
+     * Non-blocking count for the Quick Settings tile. Returns the last known
+     * value (or -1 when unknown) without touching SQLite, so onStartListening
+     * never blocks the system UI thread.
+     */
+    public int getPersonalCountCached() {
+        return cachedPersonalCount;
+    }
+
     public int getCommunityCount() {
+        int cached = cachedCommunityCount;
+        if (cached >= 0) return cached;
         try (Cursor c = getReadableDatabase().rawQuery("SELECT COUNT(*) FROM community_prompts", null)) {
-            return c.moveToFirst() ? c.getInt(0) : 0;
+            int count = c.moveToFirst() ? c.getInt(0) : 0;
+            cachedCommunityCount = count;
+            return count;
         } catch (Throwable ignored) {
             return 0;
         }
@@ -432,6 +509,7 @@ public class PromptStore extends SQLiteOpenHelper {
             values.put("created_at", createdAt.isEmpty() ? now : createdAt);
             values.put("updated_at", now);
             db.insertWithOnConflict("personal_prompts", null, values, SQLiteDatabase.CONFLICT_REPLACE);
+            invalidatePersonalCache();
 
             JSONObject resp = new JSONObject();
             resp.put("ok", true);
@@ -445,6 +523,7 @@ public class PromptStore extends SQLiteOpenHelper {
     public synchronized boolean deletePersonal(String id) {
         if (id == null || id.trim().isEmpty()) return false;
         int deleted = getWritableDatabase().delete("personal_prompts", "id = ?", new String[]{id});
+        if (deleted > 0) invalidatePersonalCache();
         return deleted > 0;
     }
 
@@ -557,6 +636,7 @@ public class PromptStore extends SQLiteOpenHelper {
         } finally {
             db.endTransaction();
         }
+        invalidatePersonalCache();
         return new ImportResult(added, skipped);
     }
 
@@ -616,6 +696,7 @@ public class PromptStore extends SQLiteOpenHelper {
         } finally {
             db.endTransaction();
         }
+        invalidatePersonalCache();
         return new ImportResult(added, skipped);
     }
 
@@ -805,6 +886,8 @@ public class PromptStore extends SQLiteOpenHelper {
     }
 
     private Map<String, Set<String>> loadExistingTitleContentMap() {
+        Map<String, Set<String>> cached = cachedExistingByTitle;
+        if (cached != null) return cached;
         Map<String, Set<String>> map = new HashMap<>();
         try (Cursor c = getReadableDatabase().rawQuery("SELECT title, content FROM personal_prompts", null)) {
             while (c.moveToNext()) {
@@ -814,7 +897,13 @@ public class PromptStore extends SQLiteOpenHelper {
             }
         } catch (Exception ignored) {
         }
+        cachedExistingByTitle = map;
         return map;
+    }
+
+    private void invalidatePersonalCache() {
+        cachedExistingByTitle = null;
+        cachedPersonalCount = -1;
     }
 
     private static void addContent(Map<String, Set<String>> map, String titleKey, String content) {
