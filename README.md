@@ -1,52 +1,38 @@
-# PromptVault
+# PromptVault (Android)
 
-A lightweight, private-by-default prompt library. Save useful AI prompts, organize them, search them, and copy them whenever you need them.
+An **offline-first Android prompt vault** with the full **prompts.chat community pack (3,259 prompts)** bundled inside the app and a **Quick Settings tile** for instant copy & paste from any app.
 
-## Current features
+No account, no backend, no PWA, and **no internet permission required**.
 
-- Create, edit, and delete prompts
-- Organize prompts into categories
-- Add searchable tags
-- Mark prompts as favorites
-- Search prompt titles, text, categories, and tags
-- Sort by recently updated, recently added, or name
-- Copy prompt text with one click
-- Export and import a JSON backup
-- Responsive layout for desktop and mobile
-- Basic offline app-shell support through a service worker
+## Features
 
-## Run it
+- **Quick Settings tile (`PromptVault`):** Pull down Quick Settings from any app, tap the tile, search **My Vault** or the **Community pack**, and tap a prompt to copy it and jump right back to paste. Long-press any item in the picker to preview the full text or save a community prompt into your Vault.
+- **Bundled offline Community pack:** All 3,259 prompts from `f/prompts.chat` (CC0 1.0) are stored inside `android/app/src/main/assets/community/` and indexed locally into SQLite on first launch. Filter by type (`Text`, `Structured`, `Image`), `For devs`, or keyword.
+- **Personal Prompt Vault:** Create, edit, delete, favorite, categorize, and tag your own prompts. Stored locally in SQLite (no 5 MB `localStorage` limit).
+- **Backup & Restore:** Export and import JSON backups via Android's document picker with automatic deduplication.
+- **Themes & Edge-to-edge:** Light and dark mode synced between the main app, Android system bars, and the Quick Settings picker.
+- **One-time migration:** Any prompts stored in an older v1.0 WebView build are automatically migrated into SQLite on first launch.
 
-This is a static web app. Open `index.html` in a browser, or serve the repository with any static web server. For the installable/offline PWA features, serve it over HTTPS (GitHub Pages works) or localhost.
+## Build the APK
 
-## Your data and privacy
-
-PromptVault currently saves prompts in the browser's `localStorage`. There is no account, backend, or cloud sync in this first version. Your prompts stay in the browser profile on the device where you use the app. Clearing browser site data can erase them, so export a JSON backup regularly if your prompts matter.
-
-## Built with
-
-HTML, CSS, and vanilla JavaScript. No framework or paid API is required.
-
-
-## Android APK
-
-The Android app is a lightweight native WebView wrapper around the same PromptVault interface. Its prompts are stored separately from the browser website, inside the app's WebView storage. Use **Export backup** in the website and **Import backup** in the APK to move prompts between them.
-
-A free GitHub Actions workflow builds a debug APK:
+### GitHub Actions (recommended)
 1. Open the repository's **Actions** tab.
 2. Select **Build PromptVault APK**.
 3. Run the workflow, or push a change under `android/`.
-4. Open the completed run and download the `PromptVault-debug-apk` artifact.
-5. Extract the ZIP to get `app-debug.apk`.
+4. Download the `PromptVault-debug-apk` artifact and extract `app-debug.apk`.
 
-The APK is currently an unsigned debug build for personal testing, not a Play Store release.
+### Local build
+```bash
+cd android
+gradle --no-daemon assembleDebug
+```
+The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
 
+## Quick Settings setup
+1. Install `app-debug.apk` on Android 7.0+ (API 24+).
+2. Swipe down twice to open Quick Settings and tap the edit (pencil) icon.
+3. Drag the **PromptVault** tile into your active tiles.
+4. Tap **PromptVault** anytime to copy a prompt and immediately return to your previous app to paste it.
 
-## Community prompt packs
-
-PromptVault also maintains a separate catalogue of external prompt collections. The first entry is the **prompts.chat Community Pack**.
-
-- [Open the Community Pack catalogue](Community/README.md)
-- [Download the prompts.chat CSV](https://github.com/f/prompts.chat/raw/refs/heads/main/prompts.csv)
-
-The community dataset is separate from your personal PromptVault library. It is not automatically imported into browser or APK storage.
+## Attribution
+See [Community/README.md](Community/README.md) for dataset details and CC0 1.0 attribution for the bundled `prompts.chat` snapshot.
