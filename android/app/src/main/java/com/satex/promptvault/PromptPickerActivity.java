@@ -414,15 +414,20 @@ public class PromptPickerActivity extends Activity {
         final String query = searchInput.getText() == null ? "" : searchInput.getText().toString();
         final boolean community = showingCommunity;
 
-        if (community && !store.isCommunityReady()) {
-            statusLabel.setText("Preparing offline community pack…");
-            listContainer.removeAllViews();
-            addEmptyMessage("Indexing 3,259 community prompts for instant offline search. One moment…");
-            return;
-        }
-
-        // Query off the main thread, then apply the result if it is still current.
+        // Keep every SQLite access off the main thread, including the
+        // community-pack readiness check. The old pre-check below ran before
+        // the executor and could still block the first frame while SQLite opened.
         DB_EXECUTOR.execute(() -> {
+            if (community && !store.isCommunityReady()) {
+                handler.post(() -> {
+                    if (isFinishing() || isDestroyed() || token != renderToken) return;
+                    statusLabel.setText("Preparing offline community pack…");
+                    listContainer.removeAllViews();
+                    addEmptyMessage("Indexing 3,259 community prompts for instant offline search. One moment…");
+                });
+                return;
+            }
+
             final List<PromptStore.PickerItem> items = community
                     ? store.searchCommunityForPicker(query, COMMUNITY_SEARCH_LIMIT)
                     : store.searchPersonalForPicker(query);
