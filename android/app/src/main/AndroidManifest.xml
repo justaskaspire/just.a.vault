@@ -20,7 +20,8 @@
             android:name=".PromptPickerActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:launchMode="singleTop"
+            android:theme="@style/PickerTheme"
             android:windowSoftInputMode="stateHidden|adjustResize" />
         <service
             android:name=".PromptTileService"

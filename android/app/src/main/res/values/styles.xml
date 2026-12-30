@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Starting-window theme for the Quick Settings picker.
+      The old picker used Theme.Material.Light.NoActionBar, so Android drew a
+      white starting window before the activity's first frame — a visible flash
+      on every tile tap. This theme paints the dark charcoal background from the
+      very first frame, so the picker appears instantly and never flashes white.
+    -->
+    <style name="PickerTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/picker_background</item>
+        <item name="android:colorBackground">@color/picker_background</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowDisablePreview">false</item>
+    </style>
+
+    <color name="picker_background">#08080C</color>
+</resources>

@@ -6,7 +6,8 @@ No account, no backend, no PWA, and **no internet permission required**.
 
 ## Features
 
-- **Quick Settings tile (`PromptVault`):** Pull down Quick Settings from any app, tap the tile, search **My Vault** or the **Community pack**, and tap a prompt to copy it and jump right back to paste. Long-press any item in the picker to preview the full text or save a community prompt into your Vault.
+- **Quick Settings tile (`PromptVault`):** Pull down Quick Settings from any app, tap the tile, search **My Vault** or the **Community pack**, and tap a prompt to copy it and jump right back to paste. Long-press any item in the picker to preview the full text or save a community prompt into your Vault. The picker opens instantly: its first frame is drawn before any database work, and all SQLite queries run off the main thread.
+- **Premium dark interface:** charcoal surfaces, violet accent, 44px touch targets, mobile-first layout, and a full light theme. No external fonts or CDNs — everything is local and offline.
 - **Bundled offline Community pack:** All 3,259 prompts from `f/prompts.chat` (CC0 1.0) are stored inside `android/app/src/main/assets/community/` and indexed locally into SQLite on first launch. Filter by type (`Text`, `Structured`, `Image`), `For devs`, or keyword.
 - **Personal Prompt Vault:** Create, edit, delete, favorite, categorize, and tag your own prompts. Stored locally in SQLite (no 5 MB `localStorage` limit).
 - **Backup & Restore:** Export and import JSON backups via Android's document picker with automatic deduplication.

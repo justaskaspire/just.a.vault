@@ -1,9 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101827">
+  <meta name="theme-color" content="#08080c">
+  <meta name="color-scheme" content="dark light">
   <title>PromptVault</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -13,13 +14,13 @@
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="#" id="brandHome" aria-label="PromptVault home"><span class="brand-mark">P</span><span>PromptVault</span></a>
       <button class="primary-button new-prompt" id="newPromptBtn" type="button">＋ <span>New prompt</span></button>
-      <div class="nav-label">LIBRARY</div>
+      <div class="nav-label">Library</div>
       <nav class="nav-list" aria-label="Prompt filters">
         <button class="nav-item active" type="button" data-filter="all"><span>▦</span> All prompts <span class="nav-count" id="allCount">0</span></button>
         <button class="nav-item" type="button" data-filter="favorites"><span>☆</span> Favorites <span class="nav-count" id="favNavCount">0</span></button>
         <button class="nav-item" type="button" data-filter="community"><span>◈</span> Community pack <span class="nav-count" id="communityCount">…</span></button>
       </nav>
-      <div class="nav-label category-heading">CATEGORIES</div>
+      <div class="nav-label category-heading">Categories</div>
       <nav class="nav-list" id="categoryList"></nav>
       <div class="sidebar-bottom">
         <div class="storage-note"><span class="status-dot"></span><span>Offline SQLite vault on device</span></div>
@@ -119,7 +120,7 @@
         <textarea class="field-input prompt-textarea" id="promptContent" placeholder="Write or paste your prompt here…" required></textarea>
         <div class="modal-footer">
           <button type="button" class="secondary-button" id="cancelModal">Cancel</button>
-          <button class="primary-button" type="submit">Save prompt</button>
+          <button type="submit" class="primary-button">Save prompt</button>
         </div>
       </form>
     </section>
