@@ -192,11 +192,23 @@ public class PromptStore extends SQLiteOpenHelper {
      * pay for SQLite initialisation on the UI thread.
      */
     public void warmUpAsync() {
+        warmUpAsync(null);
+    }
+
+    /**
+     * Warms the database and cached counts away from the caller thread.
+     * The optional callback always returns on the main thread.
+     */
+    public void warmUpAsync(Runnable onComplete) {
         SEED_EXECUTOR.execute(() -> {
             try {
                 getReadableDatabase();
                 resolveCommunityReady();
+                getPersonalCount();
             } catch (Throwable ignored) {
+            }
+            if (onComplete != null) {
+                new Handler(Looper.getMainLooper()).post(onComplete);
             }
         });
     }
@@ -399,15 +411,21 @@ public class PromptStore extends SQLiteOpenHelper {
     private void migrateLegacySharedPrefsIfNeeded() {
         SharedPreferences prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         if (prefs.getBoolean(KEY_LEGACY_PREFS_MIGRATED, false)) return;
+
         String legacy = prefs.getString(KEY_LEGACY_PROMPTS, "");
-        if (legacy != null && !legacy.trim().isEmpty() && !"[]".equals(legacy.trim())) {
-            try {
-                importPromptsArray(legacy);
-            } catch (Exception ignored) {
-                // Leave migration attempt safe without crashing startup.
-            }
+        if (legacy == null || legacy.trim().isEmpty() || "[]".equals(legacy.trim())) {
+            prefs.edit().putBoolean(KEY_LEGACY_PREFS_MIGRATED, true).apply();
+            return;
         }
-        prefs.edit().putBoolean(KEY_LEGACY_PREFS_MIGRATED, true).apply();
+
+        try {
+            // Mark migration complete only after a successful import. If parsing
+            // or SQLite fails, the next app start gets another safe attempt.
+            importPromptsArray(legacy);
+            prefs.edit().putBoolean(KEY_LEGACY_PREFS_MIGRATED, true).apply();
+        } catch (Exception ignored) {
+            // Keep the original legacy value and leave the migration flag unset.
+        }
     }
 
     public int getPersonalCount() {
