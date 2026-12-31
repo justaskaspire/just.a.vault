@@ -1145,3 +1145,23 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
     background: var(--soft);
   }
 }
+
+/* Consistent touch ergonomics */
+button {
+  min-height: 48px;
+}
+.field-input:not(textarea), .search-box, .sort-select {
+  min-height: 48px;
+}
+.nav-item {
+  min-height: 48px;
+}
+.community-select {
+  width: 28px;
+  height: 28px;
+  top: 12px;
+  right: 12px;
+}
+.community-card .card-top {
+  padding-right: 48px;
+}
