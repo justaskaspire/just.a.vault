@@ -156,13 +156,13 @@ public class PromptPickerActivity extends Activity {
 
         LinearLayout errRoot = new LinearLayout(this);
         errRoot.setOrientation(LinearLayout.VERTICAL);
-        errRoot.setBackgroundColor(Color.parseColor("#08080c"));
+        errRoot.setBackgroundColor(Color.parseColor("#080d18"));
         errRoot.setPadding(dp(20), dp(48), dp(20), dp(24));
 
         TextView heading = new TextView(this);
         heading.setText("just.a.vault could not open");
         heading.setTextColor(Color.WHITE);
-        heading.setTextSize(20);
+        heading.setTextSize(22);
         heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         errRoot.addView(heading);
 
@@ -171,19 +171,19 @@ public class PromptPickerActivity extends Activity {
         sp.topMargin = dp(12);
         sp.bottomMargin = dp(12);
         TextView body = new TextView(this);
-        body.setText(details);
-        body.setTextColor(Color.parseColor("#f2f2f7"));
-        body.setTextSize(12);
-        body.setTypeface(Typeface.MONOSPACE);
+        body.setText("The quick copy window could not start. Your saved prompts remain on this device. Open just.a.vault and try again.\n\nIf the problem continues, copy the diagnostics below.");
+        body.setTextColor(Color.parseColor("#f4f3ef"));
+        body.setTextSize(14);
+        body.setTypeface(Typeface.DEFAULT);
         scroller.addView(body);
         errRoot.addView(scroller, sp);
 
         TextView copyBtn = new TextView(this);
-        copyBtn.setText("Copy Error & Close");
+        copyBtn.setText("Copy diagnostics & close");
         copyBtn.setGravity(Gravity.CENTER);
         copyBtn.setTextColor(Color.WHITE);
         copyBtn.setPadding(dp(16), dp(12), dp(16), dp(12));
-        copyBtn.setBackground(roundRect(Color.parseColor("#8b5cf6"), Color.parseColor("#8b5cf6"), 12));
+        copyBtn.setBackground(roundRect(Color.parseColor("#d6b77a"), Color.parseColor("#d6b77a"), 16));
         copyBtn.setOnClickListener(v -> {
             PromptStore.copyToClipboard(this, details, "Error copied");
             finish();
