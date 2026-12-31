@@ -125,6 +125,31 @@ public class PromptStore extends SQLiteOpenHelper {
         return instance;
     }
 
+    /** Returns the already-created store without triggering initialization. */
+    public static PromptStore getExistingInstance() {
+        return instance;
+    }
+
+    /**
+     * Cold-start entry point for the Quick Settings service. Store creation,
+     * legacy migration, and SQLite opening all happen on the seed executor,
+     * never on the System UI thread.
+     */
+    public static void warmUpForTile(Context context, Runnable onComplete) {
+        SEED_EXECUTOR.execute(() -> {
+            try {
+                PromptStore store = getInstance(context);
+                store.getReadableDatabase();
+                store.resolveCommunityReady();
+                store.getPersonalCount();
+            } catch (Throwable ignored) {
+            }
+            if (onComplete != null) {
+                new Handler(Looper.getMainLooper()).post(onComplete);
+            }
+        });
+    }
+
     public static void saveLastError(Context context, String source, Throwable error) {
         try {
             StringBuilder sb = new StringBuilder();
