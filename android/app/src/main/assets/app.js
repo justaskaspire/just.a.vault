@@ -132,8 +132,8 @@ function render() {
   $("communityFilters").hidden = true;
   $("communityActions").hidden = true;
   $("searchInput").placeholder = "Search prompts, content or tags…";
-  $("pageEyebrow").textContent = "YOUR PERSONAL PROMPT VAULT";
-  $("pageSubtitle").textContent = "Create, organize, and copy prompts — including from your Quick Settings tile.";
+  $("pageEyebrow").textContent = "2027 · MIDNIGHT EDITION";
+  $("pageSubtitle").textContent = "Your prompts, ready when you need them. Private and stored on this device.";
 
   const names = { all: "All prompts", favorites: "Favorites" };
   const title = names[activeFilter] || activeFilter;
@@ -224,7 +224,7 @@ function renderCommunity(append = false) {
   $("searchInput").placeholder = "Search community prompts…";
   $("pageEyebrow").textContent = "OFFLINE BUNDLED COLLECTION · PROMPTS.CHAT";
   $("pageTitle").textContent = "Community pack";
-  $("pageSubtitle").textContent = "Search, copy, or save prompts to your Vault. Everything works 100% offline.";
+  $("pageSubtitle").textContent = "Browse, preview, and save prompts. The community collection works offline.";
   $("currentView").textContent = "Community pack";
   $("listHeading").textContent = "prompts.chat collection";
 
@@ -232,7 +232,7 @@ function renderCommunity(append = false) {
     updateStatsAndNav();
     $("communityActions").hidden = true;
     $("resultCount").textContent = "Android only";
-    $("promptGrid").innerHTML = `<div class="empty-state"><div class="empty-icon">◈</div><h3>Open in PromptVault Android app</h3><p>The bundled offline community pack is served directly from the app SQLite database.</p></div>`;
+    $("promptGrid").innerHTML = `<div class="empty-state"><div class="empty-icon">◈</div><h3>Open in just.a.vault</h3><p>The bundled offline community pack is served directly from the app SQLite database.</p></div>`;
     return;
   }
 
