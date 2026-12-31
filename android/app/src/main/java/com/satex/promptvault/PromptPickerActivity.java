@@ -181,8 +181,9 @@ public class PromptPickerActivity extends Activity {
         TextView copyBtn = new TextView(this);
         copyBtn.setText("Copy diagnostics & close");
         copyBtn.setGravity(Gravity.CENTER);
-        copyBtn.setTextColor(Color.WHITE);
+        copyBtn.setTextColor(Color.parseColor("#101827"));
         copyBtn.setPadding(dp(16), dp(12), dp(16), dp(12));
+        copyBtn.setMinHeight(dp(48));
         copyBtn.setBackground(roundRect(Color.parseColor("#d6b77a"), Color.parseColor("#d6b77a"), 16));
         copyBtn.setOnClickListener(v -> {
             PromptStore.copyToClipboard(this, details, "Error copied");
