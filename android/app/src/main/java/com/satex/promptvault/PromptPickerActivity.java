@@ -160,7 +160,7 @@ public class PromptPickerActivity extends Activity {
         errRoot.setPadding(dp(20), dp(48), dp(20), dp(24));
 
         TextView heading = new TextView(this);
-        heading.setText("PromptVault Picker Error");
+        heading.setText("just.a.vault could not open");
         heading.setTextColor(Color.WHITE);
         heading.setTextSize(20);
         heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
