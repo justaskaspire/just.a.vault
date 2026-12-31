@@ -406,7 +406,7 @@ public class PromptPickerActivity extends Activity {
     }
 
     private void styleTab(TextView tab, boolean active) {
-        tab.setTextColor(active ? Color.WHITE : muted);
+        tab.setTextColor(active ? (dark ? Color.parseColor("#101827") : Color.WHITE) : muted);
         tab.setBackground(roundRect(active ? accent : surface, active ? accent : border, 12));
     }
 
