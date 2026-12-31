@@ -12,7 +12,7 @@
   <div class="sidebar-scrim" id="sidebarScrim" hidden></div>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#" id="brandHome" aria-label="just.a.vault home"><span class="brand-mark">P</span><span>just.a.vault</span></a>
+      <a class="brand" href="#" id="brandHome" aria-label="just.a.vault home"><span class="brand-mark" aria-hidden="true">V</span><span>just.a.vault</span></a>
       <button class="primary-button new-prompt" id="newPromptBtn" type="button">＋ <span>New prompt</span></button>
       <div class="nav-label">Library</div>
       <nav class="nav-list" aria-label="Prompt filters">
@@ -50,7 +50,7 @@
       </section>
 
       <section class="toolbar">
-        <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Search prompts, content or tags…" autocomplete="off"></label>
+        <label class="search-box"><span aria-hidden="true">⌕</span><input id="searchInput" type="search" aria-label="Search prompts" placeholder="Search prompts, content or tags…" autocomplete="off"></label>
         <select id="sortSelect" class="sort-select" aria-label="Sort prompts">
           <option value="updated">Recently updated</option>
           <option value="created">Newest first</option>
