@@ -14,5 +14,5 @@
         <item name="android:windowDisablePreview">false</item>
     </style>
 
-    <color name="picker_background">#08080C</color>
+    <color name="picker_background">#080D18</color>
 </resources>
