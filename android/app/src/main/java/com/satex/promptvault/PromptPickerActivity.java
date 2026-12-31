@@ -335,7 +335,7 @@ public class PromptPickerActivity extends Activity {
             styleTabs();
             renderCurrentList();
         });
-        LinearLayout.LayoutParams t2Params = new LinearLayout.LayoutParams(0, dp(44), 1);
+        LinearLayout.LayoutParams t2Params = new LinearLayout.LayoutParams(0, dp(48), 1);
         t2Params.leftMargin = dp(6);
         tabs.addView(tabCommunity, t2Params);
 
