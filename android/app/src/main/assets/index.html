@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#08080c">
+  <meta name="theme-color" content="#080d18">
   <meta name="color-scheme" content="dark light">
-  <title>PromptVault</title>
+  <title>just.a.vault</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="sidebar-scrim" id="sidebarScrim" hidden></div>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#" id="brandHome" aria-label="PromptVault home"><span class="brand-mark">P</span><span>PromptVault</span></a>
+      <a class="brand" href="#" id="brandHome" aria-label="just.a.vault home"><span class="brand-mark" aria-hidden="true">V</span><span>just.a.vault</span></a>
       <button class="primary-button new-prompt" id="newPromptBtn" type="button">＋ <span>New prompt</span></button>
       <div class="nav-label">Library</div>
       <nav class="nav-list" aria-label="Prompt filters">
@@ -33,16 +33,16 @@
     <main class="main-content">
       <header class="topbar">
         <button class="icon-button mobile-menu" id="menuBtn" type="button" aria-label="Open menu">☰</button>
-        <div class="breadcrumb">PromptVault <span>/</span> <strong id="currentView">All prompts</strong></div>
+        <div class="breadcrumb">just.a.vault <span>/</span> <strong id="currentView">All prompts</strong></div>
         <div class="top-actions">
           <button class="theme-toggle" id="themeBtn" type="button" aria-label="Switch theme">☾ <span>Dark mode</span></button>
-          <span class="local-badge">100% OFFLINE</span>
+          <span class="local-badge">2027 EDITION · OFFLINE</span>
         </div>
       </header>
 
       <section class="page-intro">
         <div>
-          <p class="eyebrow" id="pageEyebrow">YOUR PERSONAL PROMPT VAULT</p>
+          <p class="eyebrow" id="pageEyebrow">2027 · MIDNIGHT EDITION</p>
           <h1 id="pageTitle">All prompts</h1>
           <p class="subtitle" id="pageSubtitle">Create, organize, and copy prompts — including from your Quick Settings tile.</p>
         </div>
@@ -50,7 +50,7 @@
       </section>
 
       <section class="toolbar">
-        <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Search prompts, content or tags…" autocomplete="off"></label>
+        <label class="search-box"><span aria-hidden="true">⌕</span><input id="searchInput" type="search" aria-label="Search prompts" placeholder="Search prompts, content or tags…" autocomplete="off"></label>
         <select id="sortSelect" class="sort-select" aria-label="Sort prompts">
           <option value="updated">Recently updated</option>
           <option value="created">Newest first</option>
@@ -84,7 +84,7 @@
       </div>
 
       <section id="promptGrid" class="prompt-grid" aria-live="polite"></section>
-      <footer class="footer-note">PromptVault <span>•</span> Offline on this device. Add the PromptVault Quick Settings tile to copy from anywhere.</footer>
+      <footer class="footer-note">just.a.vault <span>·</span> 2027 Midnight Edition <span>·</span> Stored privately on this device.</footer>
     </main>
   </div>
 
@@ -94,7 +94,7 @@
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
       <div class="modal-header">
         <div>
-          <p class="eyebrow">PROMPT DETAILS</p>
+          <p class="eyebrow">YOUR PRIVATE LIBRARY</p>
           <h2 id="modalTitle">Create a prompt</h2>
         </div>
         <button class="icon-button" id="closeModal" type="button" aria-label="Close">✕</button>

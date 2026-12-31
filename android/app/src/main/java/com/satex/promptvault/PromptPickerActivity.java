@@ -156,13 +156,13 @@ public class PromptPickerActivity extends Activity {
 
         LinearLayout errRoot = new LinearLayout(this);
         errRoot.setOrientation(LinearLayout.VERTICAL);
-        errRoot.setBackgroundColor(Color.parseColor("#08080c"));
+        errRoot.setBackgroundColor(Color.parseColor("#080d18"));
         errRoot.setPadding(dp(20), dp(48), dp(20), dp(24));
 
         TextView heading = new TextView(this);
-        heading.setText("PromptVault Picker Error");
+        heading.setText("just.a.vault could not open");
         heading.setTextColor(Color.WHITE);
-        heading.setTextSize(20);
+        heading.setTextSize(22);
         heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         errRoot.addView(heading);
 
@@ -171,19 +171,20 @@ public class PromptPickerActivity extends Activity {
         sp.topMargin = dp(12);
         sp.bottomMargin = dp(12);
         TextView body = new TextView(this);
-        body.setText(details);
-        body.setTextColor(Color.parseColor("#f2f2f7"));
-        body.setTextSize(12);
-        body.setTypeface(Typeface.MONOSPACE);
+        body.setText("The quick copy window could not start. Your saved prompts remain on this device. Open just.a.vault and try again.\n\nIf the problem continues, copy the diagnostics below.");
+        body.setTextColor(Color.parseColor("#f4f3ef"));
+        body.setTextSize(14);
+        body.setTypeface(Typeface.DEFAULT);
         scroller.addView(body);
         errRoot.addView(scroller, sp);
 
         TextView copyBtn = new TextView(this);
-        copyBtn.setText("Copy Error & Close");
+        copyBtn.setText("Copy diagnostics & close");
         copyBtn.setGravity(Gravity.CENTER);
-        copyBtn.setTextColor(Color.WHITE);
+        copyBtn.setTextColor(Color.parseColor("#101827"));
         copyBtn.setPadding(dp(16), dp(12), dp(16), dp(12));
-        copyBtn.setBackground(roundRect(Color.parseColor("#8b5cf6"), Color.parseColor("#8b5cf6"), 12));
+        copyBtn.setMinHeight(dp(48));
+        copyBtn.setBackground(roundRect(Color.parseColor("#d6b77a"), Color.parseColor("#d6b77a"), 16));
         copyBtn.setOnClickListener(v -> {
             PromptStore.copyToClipboard(this, details, "Error copied");
             finish();
@@ -194,14 +195,14 @@ public class PromptPickerActivity extends Activity {
     }
 
     private void configureColors() {
-        background = Color.parseColor(dark ? "#08080c" : "#f7f7fb");
-        surface = Color.parseColor(dark ? "#14141c" : "#ffffff");
-        surfaceAlt = Color.parseColor(dark ? "#1a1a24" : "#f4f4f9");
-        softAccent = Color.parseColor(dark ? "#2a2145" : "#efeaff");
-        text = Color.parseColor(dark ? "#f2f2f7" : "#14141c");
-        muted = Color.parseColor(dark ? "#8b8b9e" : "#6b6b80");
-        accent = Color.parseColor(dark ? "#a78bfa" : "#6d4ae0");
-        border = Color.parseColor(dark ? "#26262f" : "#e4e4ee");
+        background = Color.parseColor(dark ? "#080d18" : "#f4f5f8");
+        surface = Color.parseColor(dark ? "#101827" : "#ffffff");
+        surfaceAlt = Color.parseColor(dark ? "#172235" : "#edf0f5");
+        softAccent = Color.parseColor(dark ? "#332b1d" : "#f3ebd9");
+        text = Color.parseColor(dark ? "#f4f3ef" : "#182235");
+        muted = Color.parseColor(dark ? "#a5adbc" : "#5e6a7d");
+        accent = Color.parseColor(dark ? "#d6b77a" : "#94723b");
+        border = Color.parseColor(dark ? "#29364b" : "#dce2eb");
     }
 
     @SuppressWarnings("deprecation")
@@ -277,7 +278,7 @@ public class PromptPickerActivity extends Activity {
         titleWrap.setOrientation(LinearLayout.VERTICAL);
 
         TextView title = new TextView(this);
-        title.setText("PromptVault");
+        title.setText("just.a.vault");
         title.setTextColor(text);
         title.setTextSize(22);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
@@ -285,7 +286,7 @@ public class PromptPickerActivity extends Activity {
         titleWrap.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Tap to copy & return · Hold to preview");
+        subtitle.setText("Tap to copy · Hold to preview");
         subtitle.setTextColor(muted);
         subtitle.setTextSize(12);
         titleWrap.addView(subtitle);
@@ -298,7 +299,7 @@ public class PromptPickerActivity extends Activity {
         openAppBtn.setTextSize(12);
         openAppBtn.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         openAppBtn.setGravity(Gravity.CENTER);
-        openAppBtn.setPadding(dp(14), dp(10), dp(14), dp(10));
+        openAppBtn.setPadding(dp(16), dp(12), dp(16), dp(12));
         openAppBtn.setBackground(roundRect(softAccent, softAccent, 12));
         openAppBtn.setOnClickListener(v -> {
             Intent intent = new Intent(this, MainActivity.class);
@@ -324,7 +325,7 @@ public class PromptPickerActivity extends Activity {
             styleTabs();
             renderCurrentList();
         });
-        LinearLayout.LayoutParams t1Params = new LinearLayout.LayoutParams(0, dp(44), 1);
+        LinearLayout.LayoutParams t1Params = new LinearLayout.LayoutParams(0, dp(48), 1);
         t1Params.rightMargin = dp(6);
         tabs.addView(tabVault, t1Params);
 
@@ -335,7 +336,7 @@ public class PromptPickerActivity extends Activity {
             styleTabs();
             renderCurrentList();
         });
-        LinearLayout.LayoutParams t2Params = new LinearLayout.LayoutParams(0, dp(44), 1);
+        LinearLayout.LayoutParams t2Params = new LinearLayout.LayoutParams(0, dp(48), 1);
         t2Params.leftMargin = dp(6);
         tabs.addView(tabCommunity, t2Params);
 
@@ -344,17 +345,17 @@ public class PromptPickerActivity extends Activity {
         // Search input
         searchInput = new EditText(this);
         searchInput.setSingleLine(true);
-        searchInput.setTextSize(14);
+        searchInput.setTextSize(15);
         searchInput.setHint("Search your saved prompts");
         searchInput.setHintTextColor(muted);
         searchInput.setTextColor(text);
         searchInput.setPadding(dp(16), 0, dp(16), 0);
         searchInput.setBackground(roundRect(surface, border, 14));
-        root.addView(searchInput, new LinearLayout.LayoutParams(-1, dp(48)));
+        root.addView(searchInput, new LinearLayout.LayoutParams(-1, dp(52)));
 
         statusLabel = new TextView(this);
         statusLabel.setTextColor(muted);
-        statusLabel.setTextSize(11);
+        statusLabel.setTextSize(12);
         LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(-1, -2);
         statusParams.topMargin = dp(12);
         statusParams.bottomMargin = dp(6);
@@ -391,7 +392,7 @@ public class PromptPickerActivity extends Activity {
         TextView btn = new TextView(this);
         btn.setText(label);
         btn.setGravity(Gravity.CENTER);
-        btn.setTextSize(13);
+        btn.setTextSize(14);
         btn.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         btn.setClickable(true);
         btn.setFocusable(true);
@@ -405,7 +406,7 @@ public class PromptPickerActivity extends Activity {
     }
 
     private void styleTab(TextView tab, boolean active) {
-        tab.setTextColor(active ? Color.WHITE : muted);
+        tab.setTextColor(active ? (dark ? Color.parseColor("#101827") : Color.WHITE) : muted);
         tab.setBackground(roundRect(active ? accent : surface, active ? accent : border, 12));
     }
 
@@ -471,8 +472,8 @@ public class PromptPickerActivity extends Activity {
         for (final PromptStore.PickerItem item : items) {
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setPadding(dp(15), dp(13), dp(15), dp(13));
-            card.setBackground(roundRect(surface, border, 14));
+            card.setPadding(dp(17), dp(15), dp(17), dp(15));
+            card.setBackground(roundRect(surface, border, 18));
             card.setClickable(true);
             card.setFocusable(true);
             card.setOnClickListener(v -> copyAndFinish(item));
@@ -518,7 +519,7 @@ public class PromptPickerActivity extends Activity {
             card.addView(detail, detailParams);
 
             LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
-            cardParams.bottomMargin = dp(8);
+            cardParams.bottomMargin = dp(10);
             listContainer.addView(card, cardParams);
         }
     }

@@ -9,41 +9,51 @@ import android.service.quicksettings.TileService;
 import android.widget.Toast;
 
 public class PromptTileService extends TileService {
+    private volatile boolean listening;
 
-    /**
-     * onStartListening runs on the system UI thread every time the shade is
-     * pulled down. It must never touch SQLite: the old code called
-     * PromptStore.getPersonalCount() here, which opened the database and ran a
-     * COUNT(*) on the UI thread. We now read an in-memory cached value and
-     * refresh it asynchronously.
-     */
     @Override
     public void onStartListening() {
         super.onStartListening();
+        listening = true;
+
+        // First paint uses memory only. Never open SQLite from the System UI thread.
+        refreshTile();
+
+        // Refresh the subtitle once the database and cached count are ready.
+        try {
+            PromptStore.warmUpForTile(this, () -> {
+                if (listening) refreshTile();
+            });
+        } catch (Throwable t) {
+            PromptStore.saveLastError(this, "PromptTileService.warmUp", t);
+        }
+    }
+
+    @Override
+    public void onStopListening() {
+        listening = false;
+        super.onStopListening();
+    }
+
+    private void refreshTile() {
         try {
             Tile tile = getQsTile();
-            if (tile != null) {
-                tile.setLabel("PromptVault");
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    String subtitle = "Copy prompt";
-                    if (!isLocked()) {
-                        int savedCount = PromptStore.getInstance(this).getPersonalCountCached();
-                        if (savedCount > 0) subtitle = savedCount + " saved";
-                    }
-                    tile.setSubtitle(subtitle);
-                }
-                tile.setState(Tile.STATE_ACTIVE);
-                tile.updateTile();
-            }
-        } catch (Throwable t) {
-            PromptStore.saveLastError(this, "PromptTileService.onStartListening", t);
-        }
+            if (tile == null) return;
 
-        // Warm the database and the cached counts off the main thread so the
-        // next tap has nothing left to initialise.
-        try {
-            PromptStore.getInstance(this).warmUpAsync();
-        } catch (Throwable ignored) {
+            tile.setLabel("just.a.vault");
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                String subtitle = isLocked() ? "Unlock to copy" : "Copy a prompt";
+                if (!isLocked()) {
+                    PromptStore store = PromptStore.getExistingInstance();
+                    int savedCount = store == null ? -1 : store.getPersonalCountCached();
+                    if (savedCount > 0) subtitle = savedCount + " saved · Tap to open";
+                }
+                tile.setSubtitle(subtitle);
+            }
+            tile.setState(Tile.STATE_ACTIVE);
+            tile.updateTile();
+        } catch (Throwable t) {
+            PromptStore.saveLastError(this, "PromptTileService.refreshTile", t);
         }
     }
 
@@ -92,7 +102,7 @@ public class PromptTileService extends TileService {
         try {
             Toast.makeText(
                     getApplicationContext() != null ? getApplicationContext() : this,
-                    "Tile error: " + t.getClass().getSimpleName(),
+                    "Could not open just.a.vault",
                     Toast.LENGTH_LONG
             ).show();
         } catch (Throwable ignored) {

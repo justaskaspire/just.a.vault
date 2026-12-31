@@ -125,6 +125,31 @@ public class PromptStore extends SQLiteOpenHelper {
         return instance;
     }
 
+    /** Returns the already-created store without triggering initialization. */
+    public static PromptStore getExistingInstance() {
+        return instance;
+    }
+
+    /**
+     * Cold-start entry point for the Quick Settings service. Store creation,
+     * legacy migration, and SQLite opening all happen on the seed executor,
+     * never on the System UI thread.
+     */
+    public static void warmUpForTile(Context context, Runnable onComplete) {
+        SEED_EXECUTOR.execute(() -> {
+            try {
+                PromptStore store = getInstance(context);
+                store.getReadableDatabase();
+                store.resolveCommunityReady();
+                store.getPersonalCount();
+            } catch (Throwable ignored) {
+            }
+            if (onComplete != null) {
+                new Handler(Looper.getMainLooper()).post(onComplete);
+            }
+        });
+    }
+
     public static void saveLastError(Context context, String source, Throwable error) {
         try {
             StringBuilder sb = new StringBuilder();
@@ -192,11 +217,23 @@ public class PromptStore extends SQLiteOpenHelper {
      * pay for SQLite initialisation on the UI thread.
      */
     public void warmUpAsync() {
+        warmUpAsync(null);
+    }
+
+    /**
+     * Warms the database and cached counts away from the caller thread.
+     * The optional callback always returns on the main thread.
+     */
+    public void warmUpAsync(Runnable onComplete) {
         SEED_EXECUTOR.execute(() -> {
             try {
                 getReadableDatabase();
                 resolveCommunityReady();
+                getPersonalCount();
             } catch (Throwable ignored) {
+            }
+            if (onComplete != null) {
+                new Handler(Looper.getMainLooper()).post(onComplete);
             }
         });
     }
@@ -399,15 +436,21 @@ public class PromptStore extends SQLiteOpenHelper {
     private void migrateLegacySharedPrefsIfNeeded() {
         SharedPreferences prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         if (prefs.getBoolean(KEY_LEGACY_PREFS_MIGRATED, false)) return;
+
         String legacy = prefs.getString(KEY_LEGACY_PROMPTS, "");
-        if (legacy != null && !legacy.trim().isEmpty() && !"[]".equals(legacy.trim())) {
-            try {
-                importPromptsArray(legacy);
-            } catch (Exception ignored) {
-                // Leave migration attempt safe without crashing startup.
-            }
+        if (legacy == null || legacy.trim().isEmpty() || "[]".equals(legacy.trim())) {
+            prefs.edit().putBoolean(KEY_LEGACY_PREFS_MIGRATED, true).apply();
+            return;
         }
-        prefs.edit().putBoolean(KEY_LEGACY_PREFS_MIGRATED, true).apply();
+
+        try {
+            // Mark migration complete only after a successful import. If parsing
+            // or SQLite fails, the next app start gets another safe attempt.
+            importPromptsArray(legacy);
+            prefs.edit().putBoolean(KEY_LEGACY_PREFS_MIGRATED, true).apply();
+        } catch (Exception ignored) {
+            // Keep the original legacy value and leave the migration flag unset.
+        }
     }
 
     public int getPersonalCount() {
