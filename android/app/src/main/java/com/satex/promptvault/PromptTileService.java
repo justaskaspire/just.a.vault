@@ -21,7 +21,7 @@ public class PromptTileService extends TileService {
 
         // Refresh the subtitle once the database and cached count are ready.
         try {
-            PromptStore.getInstance(this).warmUpAsync(() -> {
+            PromptStore.warmUpForTile(this, () -> {
                 if (listening) refreshTile();
             });
         } catch (Throwable t) {
@@ -44,7 +44,8 @@ public class PromptTileService extends TileService {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 String subtitle = isLocked() ? "Unlock to copy" : "Copy a prompt";
                 if (!isLocked()) {
-                    int savedCount = PromptStore.getInstance(this).getPersonalCountCached();
+                    PromptStore store = PromptStore.getExistingInstance();
+                    int savedCount = store == null ? -1 : store.getPersonalCountCached();
                     if (savedCount > 0) subtitle = savedCount + " saved · Tap to open";
                 }
                 tile.setSubtitle(subtitle);
