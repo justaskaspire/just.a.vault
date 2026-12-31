@@ -10,6 +10,8 @@
     <style name="PickerTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/picker_background</item>
         <item name="android:colorBackground">@color/picker_background</item>
+        <item name="android:colorAccent">#D6B77A</item>
+        <item name="android:colorControlActivated">#D6B77A</item>
         <item name="android:windowAnimationStyle">@null</item>
         <item name="android:windowDisablePreview">false</item>
     </style>
