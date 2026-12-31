@@ -84,6 +84,13 @@ public class MainActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(true);
         settings.setAllowContentAccess(true);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            settings.setSafeBrowsingEnabled(true);
+        }
         settings.setSupportMultipleWindows(false);
 
         webView.addJavascriptInterface(new AppBridge(), "AndroidBridge");
@@ -140,7 +147,7 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     private void applyNativeTheme(String theme) {
         boolean dark = "dark".equals(theme);
-        int background = Color.parseColor(dark ? "#0b1120" : "#f6f7fb");
+        int background = Color.parseColor(dark ? "#080d18" : "#f4f5f8");
         rootLayout.setBackgroundColor(background);
 
         Window window = getWindow();
